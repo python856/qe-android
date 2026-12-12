@@ -50,17 +50,24 @@ jobs:
           java-version: 17
           cache: gradle
 
-      - name: Setup Android SDK (platform 36, build-tools 36.0.0)
-        uses: android-actions/setup-android@v3
-        with:
-          components: |
-            cmdline-tools;latest
-            platforms;android-36
-            build-tools;36.0.0
-            platform-tools
-          licenses: |
-            android-sdk-license
-            android-sdk-preview-license
+      - name: Install Android SDK (cmdline-tools, platform 36, build-tools 36.0.0)
+        run: |
+          set -euxo pipefail
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls -la "$ANDROID_HOME" 2>&1 | head || true
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl -fsSLO https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip -o -q commandlinetools-linux-11076708_latest.zip -d "$ANDROID_HOME/cmdline-tools"
+          find "$ANDROID_HOME/cmdline-tools" -maxdepth 2 -type d
+          SM_DIR="$ANDROID_HOME/cmdline-tools/$(ls "$ANDROID_HOME/cmdline-tools" | grep -i cmdline | head -1)"
+          if [ "$(basename "$SM_DIR")" != "latest" ]; then mv -f "$SM_DIR" "$ANDROID_HOME/cmdline-tools/latest"; fi
+          ls -la "$ANDROID_HOME/cmdline-tools/latest/bin" | head || true
+          SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$SM" --version 2>&1 | head -3 || true
+          yes | "$SM" --licenses > /tmp/sdk_licenses.log 2>&1 || true
+          tail -5 /tmp/sdk_licenses.log || true
+          yes | "$SM" "platforms;android-36" "build-tools;36.0.0" "platform-tools" > /tmp/sdk_install.log 2>&1
+          tail -25 /tmp/sdk_install.log
 
       - name: Point Gradle at the SDK
         run: echo "sdk.dir=$ANDROID_HOME" > android/local.properties
