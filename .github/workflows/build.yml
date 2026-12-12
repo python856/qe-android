@@ -21,13 +21,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Pre-accept Android SDK licenses
-        run: |
-          set -e
-          mkdir -p "$ANDROID_HOME/licenses"
-          printf '\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n' >> "$ANDROID_HOME/licenses/android-sdk-license"
-          printf '\n84831b9409646a918e30573bab4c9c91346d8abd\n' >> "$ANDROID_HOME/licenses/android-sdk-preview-license"
-
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -43,40 +36,21 @@ jobs:
       - name: Copy web assets into Android project
         run: npx cap copy android
 
-      - name: Setup JDK 17
+      - name: Setup JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
           cache: gradle
 
-      - name: Install Android SDK (cmdline-tools, platform 36, build-tools 36.0.0)
-        run: |
-          set +e
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          ls -la "$ANDROID_HOME/cmdline-tools" 2>&1 | head
-          rm -rf "$ANDROID_HOME/cmdline-tools"
-          mkdir -p "$ANDROID_HOME/cmdline-tools"
-          curl -fsSLO https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-          unzip -o -q commandlinetools-linux-11076708_latest.zip -d "$ANDROID_HOME/cmdline-tools"
-          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
-          ls -la "$ANDROID_HOME/cmdline-tools/latest/bin" | head -3
-          SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          "$SM" --version 2>&1 | head -2
-          mkdir -p "$ANDROID_HOME/licenses"
-          printf '\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n' > "$ANDROID_HOME/licenses/android-sdk-license"
-          printf '\n84831b9409646a918e30573bab4c9c91346d8abd\n' > "$ANDROID_HOME/licenses/android-sdk-preview-license"
-          printf '\n601085b94cd77f0b54ff46787493e3759a7ee19e\n' > "$ANDROID_HOME/licenses/android-googletv-license"
-          printf '\nd975f751698a77b662f1254ddbeed3901e976f5a\n' > "$ANDROID_HOME/licenses/intel-android-extra-license"
-          echo "--- licenses:"; ls -la "$ANDROID_HOME/licenses"
-          yes | "$SM" --licenses 2>&1 | tail -3
-          echo "--- installing packages:"
-          yes | "$SM" "platforms;android-36" "build-tools;36.0.0" "platform-tools" > /tmp/sdk_install.log 2>&1
-          rc=$?
-          echo "SDK_INSTALL_RC=$rc"
-          echo "--- /tmp/sdk_install.log:"; cat /tmp/sdk_install.log
-          echo "--- /tmp/sdk_licenses.log tail:"; tail -3 /tmp/sdk_licenses.log 2>/dev/null || true
-          exit $rc
+      - name: Setup Android SDK (platform 36, build-tools 36.0.0, cmdline-tools)
+        uses: android-actions/setup-android@v4
+        with:
+          components: |
+            cmdline-tools;latest
+            platforms;android-36
+            build-tools;36.0.0
+            platform-tools
 
       - name: Point Gradle at the SDK
         run: echo "sdk.dir=$ANDROID_HOME" > android/local.properties
