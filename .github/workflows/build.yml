@@ -45,14 +45,22 @@ jobs:
 
       - name: Install Android SDK (cmdline-tools, platform 36, build-tools 36.0.0)
         run: |
-          set -euo pipefail
-          mkdir -p "$ANDROID_HOME" "$ANDROID_HOME/cmdline-tools"
+          set -uo pipefail
+          mkdir -p "$ANDROID_HOME" "$ANDROID_HOME/cmdline-tools" "$ANDROID_HOME/licenses"
           curl -fsSLO https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
           unzip -q commandlinetools-linux-11076708_latest.zip -d "$ANDROID_HOME/cmdline-tools"
           mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "cmdline-tools;latest" "platforms;android-36" "build-tools;36.0.0" "platform-tools" >/dev/null 2>&1
+          printf '\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n' >> "$ANDROID_HOME/licenses/android-sdk-license"
+          printf '\n84831b9409646a918e30573bab4c9c91346d8abd\n'  >> "$ANDROID_HOME/licenses/android-sdk-preview-license"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /tmp/sdk_licenses.log 2>&1 || true
+          echo "--- sdkmanager --licenses tail:"; tail -5 /tmp/sdk_licenses.log
+          SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SM" "cmdline-tools;latest" "platforms;android-36" "build-tools;36.0.0" "platform-tools" > /tmp/sdk_install.log 2>&1 || {
+            echo "--- sdkmanager FAILED, log tail:"; tail -30 /tmp/sdk_install.log
+            exit 1
+          }
+          echo "--- sdkmanager OK, installed:"
+          "$SM" --list_installed 2>/dev/null | head -20 || true
 
       - name: Point Gradle at the SDK
         run: echo "sdk.dir=$ANDROID_HOME" > android/local.properties
